@@ -1,75 +1,35 @@
-<!doctype html>
-<html lang="ja">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#74cce9">
-<title>ダンボのそらとぶ大冒険</title>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>ダンボフィールド</title>
 <style>
-*{box-sizing:border-box}body{margin:0;padding:18px 12px;background:#eaf7fb;color:#24465a;font-family:system-ui,-apple-system,sans-serif;display:flex;justify-content:center}
-main{width:min(100%,480px)}h1{text-align:center;font-size:23px;margin:5px 0 14px}.hud{display:flex;justify-content:space-between;gap:5px;margin-bottom:9px;flex-wrap:wrap}.stat{background:white;border:1px solid #d5e7ed;border-radius:12px;padding:8px 10px;font-weight:800;font-size:14px}
-.game{position:relative;border-radius:18px;overflow:hidden;box-shadow:0 5px 20px #46758a22;background:#8ed8ef;touch-action:none}
-canvas{display:block;width:100%;height:auto;touch-action:none}
-.cover{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:18px;background:#173f5688}
-.panel{background:#fffdf2;color:#294a60;border-radius:20px;padding:21px 18px;text-align:center;width:min(100%,300px);box-shadow:0 8px 24px #28556a44}
-.panel .emoji{font-size:55px}.panel h2{font-size:23px;margin:5px 0 10px}.panel p{font-size:14px;line-height:1.6}
-button{border:0;cursor:pointer;font:inherit}.primary{background:#267eae;color:white;border-radius:14px;padding:12px 24px;font-weight:800;width:100%}
-.controls{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 0}.secondary{border:1px solid #d5e7ed;background:white;color:#24465a;border-radius:12px;padding:9px 12px;font-weight:700}
-.note{background:white;border:1px solid #d5e7ed;border-radius:12px;padding:11px;font-size:13px;font-weight:650}
-footer{text-align:center;color:#648092;font-size:11px;margin-top:12px}
-</style>
-</head>
-<body>
-<main>
-<h1>🐘 ダンボのそらとぶ大冒険</h1>
-<div class="hud">
- <div class="stat">⭐ <span id="stars">0</span></div>
- <div class="stat">🐟 <span id="fish">0</span></div>
- <div class="stat">📏 <span id="distance">0</span> m</div>
- <div class="stat">❤️ <span id="hp">3</span></div>
-</div>
-<div class="game">
- <canvas id="canvas" width="390" height="570" aria-label="タップしてダンボを飛ばすゲーム"></canvas>
- <div id="cover" class="cover">
-  <div class="panel">
-   <div class="emoji">🐘☁️</div><h2>ダンボのそらとぶ大冒険</h2>
-   <p>大空を飛んで、お宝を集めよう！<br>鳥や雷雲には気をつけてね。</p>
-   <p>👆 タップで上昇・離すと下降</p>
-   <button id="start" class="primary">飛行開始！</button>
-  </div>
- </div>
-</div>
-<div class="controls">
- <span style="font-size:12px;color:#648092">👆 画面をタップ・長押し</span>
- <button id="pause" class="secondary">Ⅱ 一時停止</button>
- <button id="restart" class="secondary">↻ リセット</button>
-</div>
-<div id="message" class="note">🐘 ダンボ「鮭をいっぱい集めるぞー！」</div>
-<footer>⭐ 星 +10点　🐟 鮭 +5点　🪙 コイン +3点<br>ダンボ村ゲーム</footer>
-</main>
-<script>
-(()=>{
-const $=id=>document.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d');
-const W=390,H=570;let state='ready',y=285,vy=0,held=false,frame=0,distance=0,stars=0,fish=0,hp=3,score=0,items=[],hazards=[],clouds=[],last=0,inv=0,world=0,best=0;
-try{best=Number(localStorage.getItem('danboSkyBest'))||0}catch(e){}
-function rand(a,b){return a+Math.random()*(b-a)}
-function reset(){state='ready';y=285;vy=0;held=false;frame=0;distance=0;stars=0;fish=0;hp=3;score=0;items=[];hazards=[];inv=0;world=0;clouds=Array.from({length:9},(_,i)=>({x:i*65,y:rand(30,530),s:rand(.5,1.2)}));update();draw();cover('ready');$('message').textContent='🐘 ダンボ「鮭をいっぱい集めるぞー！」'}
-function cover(type){const el=$('cover');el.style.display='flex';if(type==='ready'){el.innerHTML='<div class="panel"><div class="emoji">🐘☁️</div><h2>ダンボのそらとぶ大冒険</h2><p>大空を飛んで、お宝を集めよう！</p><p>👆 タップで上昇・離すと下降</p><button id="start" class="primary">飛行開始！</button></div>';$('start').onclick=start}else if(type==='pause'){el.innerHTML='<div class="panel"><div class="emoji">⏸️</div><h2>ひとやすみ！</h2><button id="resume" class="primary">飛行再開</button></div>';$('resume').onclick=()=>{state='playing';last=performance.now();el.style.display='none';requestAnimationFrame(loop)}}else{el.innerHTML='<div class="panel"><div class="emoji">'+(type==='win'?'🏆':'💫')+'</div><h2>'+(type==='win'?'大冒険クリア！':'飛行終了！')+'</h2><p>ダンボ、よくがんばったね！</p><p><b>⭐ '+stars+'　🐟 '+fish+'<br>スコア '+score+' 点</b></p><p>ベスト '+best+' 点</p><button id="again" class="primary">もう一度飛ぶ！</button></div>';$('again').onclick=reset}}
-function start(){state='playing';$('cover').style.display='none';$('message').textContent='🪽 さあ、大空へ！';last=performance.now();requestAnimationFrame(loop)}
-function update(){$('stars').textContent=stars;$('fish').textContent=fish;$('distance').textContent=Math.floor(distance);$('hp').textContent='❤️'.repeat(Math.max(0,hp))+'♡'.repeat(3-hp)}
-function cloud(x,y,s){ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.arc(-15,4,16,0,7);ctx.arc(0,-7,21,0,7);ctx.arc(18,4,15,0,7);ctx.fill();ctx.restore()}
-function elephant(x,y){ctx.save();ctx.translate(x,y);ctx.fillStyle='#5c96ba';ctx.beginPath();ctx.ellipse(-14,0,14,21,-.15,0,7);ctx.ellipse(14,0,14,21,.15,0,7);ctx.fill();ctx.fillStyle='#8cc8df';ctx.beginPath();ctx.ellipse(0,0,19,19,0,0,7);ctx.fill();ctx.fillStyle='#b4dce8';ctx.beginPath();ctx.ellipse(1,9,10,8,0,0,7);ctx.fill();ctx.fillStyle='#8cc8df';ctx.beginPath();ctx.moveTo(13,4);ctx.quadraticCurveTo(30,3,23,22);ctx.quadraticCurveTo(13,28,16,12);ctx.fill();ctx.fillStyle='#213d4d';ctx.beginPath();ctx.arc(-7,-5,2.4,0,7);ctx.arc(7,-5,2.4,0,7);ctx.fill();ctx.strokeStyle='#315a70';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-7,24);ctx.lineTo(-8,28);ctx.moveTo(8,24);ctx.lineTo(9,28);ctx.stroke();ctx.restore()}
-function draw(){let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#64c5ed');g.addColorStop(.72,'#b6e9ed');g.addColorStop(1,'#e5f5dc');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff3a5';ctx.beginPath();ctx.arc(318,78,32,0,7);ctx.fill();clouds.forEach(c=>cloud(c.x,c.y,c.s));ctx.fillStyle='#b3dcae';ctx.beginPath();ctx.moveTo(0,540);for(let x=0;x<=W;x+=30)ctx.lineTo(x,520+Math.sin(x/45+world/80)*15);ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();items.forEach(o=>{ctx.font='27px sans-serif';ctx.textAlign='center';ctx.fillText(o.type,o.x,o.y+9)});hazards.forEach(o=>{ctx.font='34px sans-serif';ctx.textAlign='center';ctx.fillText(o.type,o.x,o.y+10)});if(inv<=0||Math.floor(frame/4)%2===0)elephant(92,y);ctx.textAlign='left';ctx.fillStyle='#ffffffaa';ctx.font='bold 12px sans-serif';ctx.fillText('DANBO AIRWAYS',12,22)}
-function damage(){if(inv>0)return;hp--;inv=75;vy=-3;update();$('message').textContent='💥 あっ！ぶつかっちゃった！';if(hp<=0)finish()}
-function finish(win=false){state='over';held=false;best=Math.max(best,score);try{localStorage.setItem('danboSkyBest',best)}catch(e){}cover(win?'win':'over')}
-function loop(now){if(state!=='playing')return;let dt=Math.min(2,(now-last)/16.67);last=now;frame+=dt;world+=dt*2.4;distance+=dt*.11;let speed=2.8+Math.min(distance/150,2);vy+=.22*dt;if(held)vy-=.44*dt;vy=Math.max(-5.4,Math.min(4.8,vy));y+=vy*dt;if(y<25){y=25;vy=0}if(y>H-35){damage();y=H-35}if(inv>0)inv-=dt;if(frame%Math.max(25,Math.floor(65-distance/10))<dt)items.push({x:425,y:rand(95,490),type:(Math.random()<.27?'⭐':Math.random()<.58?'🐟':'🪙')});if(frame%Math.max(65,Math.floor(145-distance/8))<dt)hazards.push({x:430,y:rand(85,490),type:Math.random()<.5?'🐦':'⚡'});clouds.forEach(c=>{c.x-=speed*.22*dt;if(c.x<-50){c.x=440;c.y=rand(30,520)}});items.forEach(o=>o.x-=speed*dt);hazards.forEach(o=>o.x-=(speed+.7)*dt);items=items.filter(o=>{if(Math.hypot(o.x-92,o.y-y)<27){if(o.type==='⭐'){stars++;score+=10;$('message').textContent='✨ 星をゲット！ +10'}else if(o.type==='🐟'){fish++;score+=5;$('message').textContent='🐟 鮭をゲット！ +5'}else{score+=3;$('message').textContent='🪙 コインをゲット！ +3'}update();return false}return o.x>-30});hazards.forEach(o=>{if(Math.hypot(o.x-92,o.y-y)<28){o.x=-50;damage()}});hazards=hazards.filter(o=>o.x>-40);if(distance>=500){finish(true);return}update();draw();if(state==='playing')requestAnimationFrame(loop)}
-function press(e){if(state==='playing'){e.preventDefault();held=true;vy-=1.5}}
-function release(){held=false}
-canvas.addEventListener('pointerdown',press);canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);canvas.addEventListener('pointerleave',release);
-$('pause').onclick=()=>{if(state==='playing'){state='paused';held=false;cover('pause')}};$('restart').onclick=reset;$('start').onclick=start;
-document.addEventListener('keydown',e=>{if(e.code==='Space'&&state==='playing'){e.preventDefault();held=true}});document.addEventListener('keyup',e=>{if(e.code==='Space')held=false});
-reset();
-})();
-</script>
-</body>
-</html>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#345d73,#102638 65%);color:#f7fbff;font-family:system-ui,sans-serif}.wrap{max-width:720px;margin:auto;padding:14px}.brand{text-align:center;color:#ffdc91}.brand h1{margin:8px 0;font-size:32px}.panel{background:#19394e;border:1px solid #55778a;border-radius:17px;padding:14px;margin:12px 0;box-shadow:0 8px 20px #06152266}.sub{color:#bdd0da;font-size:13px}.btn{border:0;border-radius:11px;padding:12px 15px;background:linear-gradient(#ffe6a8,#f3bb58);font-weight:800;color:#352817;width:100%;margin:5px 0}.secondary{background:#315c73;color:white;border:1px solid #7292a4}.field{width:100%;padding:12px;border-radius:10px;background:#0d2637;color:white;border:1px solid #67879a;margin:5px 0}.code{font-size:18px;color:#ffdc91;word-break:break-all}.status{padding:10px;background:#0d293a;border-radius:10px;font-size:13px;margin-top:9px}.hidden{display:none!important}.players{display:grid;grid-template-columns:1fr 1fr;gap:8px}.player{background:#0d2b3d;padding:10px;border-radius:12px;text-align:center}.avatar{font-size:36px}.hp{height:9px;background:#542d39;border-radius:9px;overflow:hidden}.fill{height:100%;background:#ff8c78}.stat{font-size:12px;color:#c5d8e0}.event{text-align:center;background:#3e3a2d;color:#ffe3a0;border-radius:10px;padding:10px;font-weight:bold}.hand{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.card{min-height:130px;border:2px solid #c7a66b;border-radius:12px;background:linear-gradient(145deg,#fff9e9,#e8d9b9);color:#193448;padding:8px 5px;display:flex;flex-direction:column;align-items:center;justify-content:space-between}.card.sel{outline:3px solid #76e0b5;transform:translateY(-3px)}.card:disabled{opacity:.55}.emoji{font-size:27px}.card strong{font-size:12px}.card small{font-size:10px;text-align:center}.tag{font-size:9px;background:#d8c59d;border-radius:12px;padding:2px 5px}.log{font-size:12px;color:#c9dce5;line-height:1.7;max-height:110px;overflow:auto}.title{color:#ffdc91;font-weight:900;margin:3px 0 9px}.foot{text-align:center;color:#8daab9;font-size:11px;margin:18px}
+@media(min-width:560px){.hand{grid-template-columns:repeat(5,1fr)}.card{min-height:150px}}
+</style></head><body><main class="wrap">
+<header class="brand"><h1>🐘 DANBO FIELD</h1><div>神々の大乱闘</div></header>
+<section id="lobby" class="panel"><div style="font-size:54px;text-align:center">🐘⚔️🐘</div><h2 style="text-align:center;margin:0">友達とカードバトル！</h2><p class="sub" style="text-align:center">2人専用・交互ターン制・40種類のカード</p>
+<label class="sub">あなたの名前</label><input id="name" class="field" maxlength="10" value="ダンボ使い"><button class="btn" id="host">部屋をつくる</button>
+<div id="hostbox" class="status hidden">友達にこのコードを送ってね！<div class="code" id="code"></div><button class="btn secondary" id="copy">コードをコピー</button></div>
+<div style="text-align:center" class="sub">または</div><input id="joincode" class="field" placeholder="友達の部屋コード"><button class="btn secondary" id="join">部屋に参加する</button><div class="status" id="status">オンライン対戦にはインターネット接続が必要です。</div></section>
+<section id="game" class="hidden">
+<div class="players"><div class="player"><div class="avatar">🐘</div><b id="n0">あなた</b><div class="stat" id="h0">HP 100</div><div class="hp"><div class="fill" id="b0" style="width:100%"></div></div><div class="stat" id="s0">MP 3</div><div class="stat" id="e0"></div></div><div class="player"><div class="avatar">🦣</div><b id="n1">友達</b><div class="stat" id="h1">HP 100</div><div class="hp"><div class="fill" id="b1" style="width:100%"></div></div><div class="stat" id="s1">MP 3</div><div class="stat" id="e1"></div></div></div>
+<div class="panel"><div class="event" id="event">🌤️ 平穏な日</div><p id="turn" class="sub" style="text-align:center"></p><div class="title">⚔️ バトルログ</div><div class="log" id="log"></div></div>
+<div class="panel"><div class="title">🎴 あなたの手札</div><div class="hand" id="hand"></div><p class="sub" id="hint">カードを選んで使おう！</p><button class="btn" id="use" disabled>このカードを使う</button></div>
+<div class="panel"><div class="title">🎒 装備・状態</div><div class="sub" id="myinfo"></div></div><button class="btn secondary" onclick="location.reload()">ロビーに戻る</button></section><div class="foot">DANBO FIELD · prototype</div></main>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script><script>
+const $=x=>document.getElementById(x),defs=[
+['伝説のサーモン','🐟','攻撃',0,'24ダメージ',24],['焼き鮭ミサイル','🔥','攻撃',1,'32ダメージ',32],['鮭の大洪水','🌊','攻撃',2,'42ダメージ',42],['ミルクティー','🧋','回復',0,'HP+25',25],['タピオカ特盛','🧋','回復',1,'HP+38',38],['神々のミルクティー','🌈','回復',2,'HP+45',45],['ぷにぷに耳ガード','🛡️','防具',0,'防御+12',12],['大きなお耳','👂','防具',1,'防御+20',20],['氷の盾','❄️','防具',2,'防御+30',30],['サーモンブレード','⚔️','武器',0,'武器+18',18],['黄金のスプーン','🥄','武器',1,'武器+13',13],['村長の杖','🪄','武器',2,'武器+22',22],['シャカダンボ','✨','特殊',2,'HP+20・MP+1',20],['田端村長の号令','📯','特殊',1,'次の攻撃+15',15],['ハートランドの加護','💗','特殊',2,'HP+15・防御+10',15],['寝坊の呪い','💤','妨害',1,'相手の攻撃力を低下',10],['氷結ミルクティー','🧊','妨害',1,'相手の防御を解除',1],['サーモン寿司爆弾','🍱','攻撃',1,'28ダメージ',28],['雷雲の太鼓','🥁','攻撃',2,'35ダメージ',35],['幸運の骨','🦴','特殊',0,'MP+2',2],['逆転おにぎり','🍙','回復',0,'HP+18',18],['激辛わさび','🌶️','妨害',1,'毒を付与',8],['村のたいまつ','🔥','攻撃',0,'14ダメージ',14],['ぷるぷるゼリー','🫧','防具',0,'防御+8',8],['虹色の貝殻','🐚','特殊',1,'ランダム効果',1],['流星のサーモン','☄️','攻撃',2,'50ダメージ',50],['ミルクの泉','⛲','回復',1,'HP+30・MP+1',30],['ダンボの突進','🐘','攻撃',1,'26ダメージ',26],['ふわふわ雲布団','☁️','防具',1,'防御+15・HP+8',15],['時戻し時計','⌛','特殊',2,'HP+12',12],['黒ごま団子','🍡','回復',0,'HP+20',20],['いたずらカラス','🐦','妨害',1,'12ダメージ',12],['大漁旗','🎏','特殊',1,'次の攻撃+15',15],['黄金サーモン','🌟','攻撃',2,'38ダメージ',38],['秘密の茶葉','🍃','特殊',0,'MP+1・カード補充',1],['激流の川','🏞️','妨害',2,'20ダメージ・防御解除',20],['仲直りクッキー','🍪','回復',0,'HP+15',15],['ロイヤルミルクティー','👑','回復',2,'HP+55',55],['星屑のマント','🌟','防具',2,'防御+18',18],['鉄壁の毛布','🧣','防具',1,'防御+25',25]
+].map((x,i)=>({id:i,name:x[0],emoji:x[1],type:x[2],cost:x[3],desc:x[4],power:x[5]}));
+let peer,conn,role,st,sel=null,deck=[],seed=0;
+const shuffle=a=>a.sort(()=>Math.random()-.5),say=t=>$('status').textContent=t,log=t=>{st.log.unshift(t);st.log=st.log.slice(0,6)},draw=p=>{if(!st.deck.length)st.deck=shuffle(defs.map(c=>c.id));if(p.hand.length<8)p.hand.push(st.deck.pop())};
+function init(){st={p:[{name:$('name').value||'ダンボ使い',hp:100,mp:3,armor:0,weapon:0,boost:0,poison:0,hand:[]},{name:'友達',hp:100,mp:3,armor:0,weapon:0,boost:0,poison:0,hand:[]}],turn:0,round:1,event:Math.floor(Math.random()*4),deck:shuffle(defs.map(c=>c.id)),log:['バトル開始！'],winner:-1};st.p.forEach(p=>{for(let i=0;i<5;i++)draw(p)});$('lobby').classList.add('hidden');$('game').classList.remove('hidden');render()}
+function send(){if(role==='host'&&conn?.open)conn.send({type:'state',st})}
+function finish(p){draw(p);st.turn=1-st.turn;if(st.turn===0){st.round++;st.event=Math.floor(Math.random()*4);st.p.forEach(x=>{if(x.poison){x.hp=Math.max(0,x.hp-8);x.poison--}});if(st.p.some(x=>x.hp<=0))st.winner=st.p[0].hp>0?0:1}}
+function act(idx){let me=role==='host'?0:1,op=1-me,p=st.p[me],e=st.p[op],c=defs[p.hand[idx]];if(st.turn!==me||!c||p.mp<c.cost)return;p.mp-=c.cost;p.hand.splice(idx,1);let v=c.power+(st.event===1&&c.type==='攻撃'?5:0)+(st.event===2&&c.type==='回復'?5:0),m=p.name+'は「'+c.name+'」を使った！';
+if(c.type==='攻撃'){let d=Math.max(1,v+p.weapon+p.boost-e.armor);e.hp=Math.max(0,e.hp-d);p.boost=0;m+=' '+d+'ダメージ！'}else if(c.type==='回復'){p.hp=Math.min(100,p.hp+v);if(c.name==='ミルクの泉')p.mp=Math.min(5,p.mp+1)}else if(c.type==='防具'){p.armor=Math.min(40,p.armor+v);if(c.name==='ふわふわ雲布団')p.hp=Math.min(100,p.hp+8)}else if(c.type==='武器')p.weapon=Math.min(35,p.weapon+v);else if(c.type==='妨害'){if(c.name==='寝坊の呪い')e.boost-=10;else if(c.name==='氷結ミルクティー'||c.name==='激流の川')e.armor=0;else if(c.name==='激辛わさび')e.poison=2;else{let d=Math.max(1,v-e.armor);e.hp=Math.max(0,e.hp-d)}}else{if(c.name==='シャカダンボ'){p.hp=Math.min(100,p.hp+20);p.mp=Math.min(5,p.mp+1)}else if(c.name==='田端村長の号令'||c.name==='大漁旗')p.boost+=15;else if(c.name==='ハートランドの加護'){p.hp=Math.min(100,p.hp+15);p.armor+=10}else if(c.name==='幸運の骨')p.mp=Math.min(5,p.mp+2);else if(c.name==='秘密の茶葉'){p.mp=Math.min(5,p.mp+1);draw(p)}else if(c.name==='虹色の貝殻'){let r=Math.floor(Math.random()*3);if(r===0)p.hp=Math.min(100,p.hp+20);if(r===1)e.hp=Math.max(0,e.hp-20);if(r===2){draw(p);draw(p)}}else p.hp=Math.min(100,p.hp+v);m+=' 特殊効果発動！'}
+log(m);if(e.hp<=0)st.winner=me;else finish(p);sel=null;render();if(role==='host')send();else conn.send({type:'action',card:c.id})}
+function remote(id){let p=st.p[1],e=st.p[0],c=defs[id];if(st.turn!==1||!c||p.mp<c.cost)return;let ix=p.hand.indexOf(id);if(ix<0)return;p.mp-=c.cost;p.hand.splice(ix,1);let v=c.power+(st.event===1&&c.type==='攻撃'?5:0)+(st.event===2&&c.type==='回復'?5:0),m=p.name+'は「'+c.name+'」を使った！';if(c.type==='攻撃'){let d=Math.max(1,v+p.weapon+p.boost-e.armor);e.hp=Math.max(0,e.hp-d);p.boost=0;m+=' '+d+'ダメージ！'}else if(c.type==='回復')p.hp=Math.min(100,p.hp+v);else if(c.type==='防具')p.armor=Math.min(40,p.armor+v);else if(c.type==='武器')p.weapon=Math.min(35,p.weapon+v);else if(c.type==='妨害'){if(c.name==='激辛わさび')e.poison=2;else if(c.name.includes('氷結')||c.name==='激流の川')e.armor=0;else e.hp=Math.max(0,e.hp-Math.max(1,v-e.armor))}else if(c.name==='シャカダンボ'){p.hp=Math.min(100,p.hp+20);p.mp++}else if(c.name==='田端村長の号令'||c.name==='大漁旗')p.boost+=15;else if(c.name==='ハートランドの加護'){p.hp=Math.min(100,p.hp+15);p.armor+=10}else if(c.name==='幸運の骨')p.mp=Math.min(5,p.mp+2);else p.hp=Math.min(100,p.hp+v);log(m);if(e.hp<=0)st.winner=0;else finish(p);render();send()}
+function render(){let me=role==='host'?0:1;st.p.forEach((p,i)=>{$('n'+i).textContent=p.name;$('h'+i).textContent='HP '+p.hp+' / 100';$('b'+i).style.width=p.hp+'%';$('s'+i).textContent='MP '+p.mp;$('e'+i).textContent=(p.weapon?'⚔️武器+'+p.weapon+' ':'')+(p.armor?'🛡️防御+'+p.armor:'')+(p.poison?' ☠️毒':'')});$('event').textContent=['🌤️ 平穏：通常ルール','🌪️ 強風：攻撃+5','🌧️ 雨：回復+5','🌈 幸運：特殊カードが少しお得'][st.event];$('turn').textContent=st.winner>=0?(st.winner===me?'🏆 あなたの勝利！':'💫 あなたの負け…'):(st.turn===me?'あなたのターン！':'相手のターン。待ってね');$('log').innerHTML=st.log.map(x=>'・'+x).join('<br>');$('hand').innerHTML='';st.p[me].hand.forEach((id,i)=>{let c=defs[id],b=document.createElement('button');b.className='card'+(sel===i?' sel':'');b.innerHTML='<span class="tag">'+c.type+' · MP '+c.cost+'</span><span class="emoji">'+c.emoji+'</span><strong>'+c.name+'</strong><small>'+c.desc+'</small>';b.disabled=st.turn!==me||st.winner>=0;b.onclick=()=>{sel=i;render()};$('hand').appendChild(b)});$('use').disabled=sel===null||st.turn!==me||st.winner>=0;$('myinfo').textContent='武器 +'+st.p[me].weapon+' ／ 防御 '+st.p[me].armor+' ／ MP '+st.p[me].mp}
+function setup(c){conn=c;c.on('open',()=>say('友達と接続！バトル開始！'));c.on('data',d=>{if(d.type==='join'&&role==='host'){st.p[1].name=d.name;init();conn.send({type:'start',st})}else if(d.type==='start'||d.type==='state'){st=d.st;sel=null;if(d.type==='start'){$('lobby').classList.add('hidden');$('game').classList.remove('hidden')}render()}else if(d.type==='action'&&role==='host')remote(d.card)});c.on('close',()=>say('接続が切れました。再読み込みしてね。'))}
+$('host').onclick=()=>{if(!window.Peer)return say('通信ライブラリを読み込めません。ネット接続を確認してね。');role='host';peer=new Peer();say('部屋を準備中…');peer.on('open',id=>{$('code').textContent=id;$('hostbox').classList.remove('hidden');say('友達の参加を待っています…')});peer.on('connection',c=>{conn=c;setup(c)});peer.on('error',e=>say('接続エラー：'+e.type))};
+$('copy').onclick=()=>navigator.clipboard?.writeText($('code').textContent).then(()=>say('コードをコピーしたよ！')).catch(()=>say('コードを長押ししてコピーしてね。'));
+$('join').onclick=()=>{let id=$('joincode').value.trim();if(!id)return say('部屋コードを入力してね');role='guest';peer=new Peer();say('接続中…');peer.on('open',()=>{conn=peer.connect(id);setup(conn);conn.on('open',()=>conn.send({type:'join',name:$('name').value||'友達'}))});peer.on('error',e=>say('接続エラー：'+e.type+'。コードを確認してね。'))};
+$('use').onclick=()=>{if(sel===null)return;let id=st.p[role==='host'?0:1].hand[sel];if(role==='host')act(sel);else{conn.send({type:'action',card:id});$('hint').textContent='カードを送信したよ。相手の処理を待ってね。'}};
+</script></body></html>
