@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#74cce9">
+<title>ダンボのそらとぶ大冒険</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:18px 12px;background:#eaf7fb;color:#24465a;font-family:system-ui,-apple-system,sans-serif;display:flex;justify-content:center}
+main{width:min(100%,480px)}h1{text-align:center;font-size:23px;margin:5px 0 14px}.hud{display:flex;justify-content:space-between;gap:5px;margin-bottom:9px;flex-wrap:wrap}.stat{background:white;border:1px solid #d5e7ed;border-radius:12px;padding:8px 10px;font-weight:800;font-size:14px}
+.game{position:relative;border-radius:18px;overflow:hidden;box-shadow:0 5px 20px #46758a22;background:#8ed8ef;touch-action:none}
+canvas{display:block;width:100%;height:auto;touch-action:none}
+.cover{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:18px;background:#173f5688}
+.panel{background:#fffdf2;color:#294a60;border-radius:20px;padding:21px 18px;text-align:center;width:min(100%,300px);box-shadow:0 8px 24px #28556a44}
+.panel .emoji{font-size:55px}.panel h2{font-size:23px;margin:5px 0 10px}.panel p{font-size:14px;line-height:1.6}
+button{border:0;cursor:pointer;font:inherit}.primary{background:#267eae;color:white;border-radius:14px;padding:12px 24px;font-weight:800;width:100%}
+.controls{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 0}.secondary{border:1px solid #d5e7ed;background:white;color:#24465a;border-radius:12px;padding:9px 12px;font-weight:700}
+.note{background:white;border:1px solid #d5e7ed;border-radius:12px;padding:11px;font-size:13px;font-weight:650}
+footer{text-align:center;color:#648092;font-size:11px;margin-top:12px}
+</style>
+</head>
+<body>
+<main>
+<h1>🐘 ダンボのそらとぶ大冒険</h1>
+<div class="hud">
+ <div class="stat">⭐ <span id="stars">0</span></div>
+ <div class="stat">🐟 <span id="fish">0</span></div>
+ <div class="stat">📏 <span id="distance">0</span> m</div>
+ <div class="stat">❤️ <span id="hp">3</span></div>
+</div>
+<div class="game">
+ <canvas id="canvas" width="390" height="570" aria-label="タップしてダンボを飛ばすゲーム"></canvas>
+ <div id="cover" class="cover">
+  <div class="panel">
+   <div class="emoji">🐘☁️</div><h2>ダンボのそらとぶ大冒険</h2>
+   <p>大空を飛んで、お宝を集めよう！<br>鳥や雷雲には気をつけてね。</p>
+   <p>👆 タップで上昇・離すと下降</p>
+   <button id="start" class="primary">飛行開始！</button>
+  </div>
+ </div>
+</div>
+<div class="controls">
+ <span style="font-size:12px;color:#648092">👆 画面をタップ・長押し</span>
+ <button id="pause" class="secondary">Ⅱ 一時停止</button>
+ <button id="restart" class="secondary">↻ リセット</button>
+</div>
+<div id="message" class="note">🐘 ダンボ「鮭をいっぱい集めるぞー！」</div>
+<footer>⭐ 星 +10点　🐟 鮭 +5点　🪙 コイン +3点<br>ダンボ村ゲーム</footer>
+</main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d');
+const W=390,H=570;let state='ready',y=285,vy=0,held=false,frame=0,distance=0,stars=0,fish=0,hp=3,score=0,items=[],hazards=[],clouds=[],last=0,inv=0,world=0,best=0;
+try{best=Number(localStorage.getItem('danboSkyBest'))||0}catch(e){}
+function rand(a,b){return a+Math.random()*(b-a)}
+function reset(){state='ready';y=285;vy=0;held=false;frame=0;distance=0;stars=0;fish=0;hp=3;score=0;items=[];hazards=[];inv=0;world=0;clouds=Array.from({length:9},(_,i)=>({x:i*65,y:rand(30,530),s:rand(.5,1.2)}));update();draw();cover('ready');$('message').textContent='🐘 ダンボ「鮭をいっぱい集めるぞー！」'}
+function cover(type){const el=$('cover');el.style.display='flex';if(type==='ready'){el.innerHTML='<div class="panel"><div class="emoji">🐘☁️</div><h2>ダンボのそらとぶ大冒険</h2><p>大空を飛んで、お宝を集めよう！</p><p>👆 タップで上昇・離すと下降</p><button id="start" class="primary">飛行開始！</button></div>';$('start').onclick=start}else if(type==='pause'){el.innerHTML='<div class="panel"><div class="emoji">⏸️</div><h2>ひとやすみ！</h2><button id="resume" class="primary">飛行再開</button></div>';$('resume').onclick=()=>{state='playing';last=performance.now();el.style.display='none';requestAnimationFrame(loop)}}else{el.innerHTML='<div class="panel"><div class="emoji">'+(type==='win'?'🏆':'💫')+'</div><h2>'+(type==='win'?'大冒険クリア！':'飛行終了！')+'</h2><p>ダンボ、よくがんばったね！</p><p><b>⭐ '+stars+'　🐟 '+fish+'<br>スコア '+score+' 点</b></p><p>ベスト '+best+' 点</p><button id="again" class="primary">もう一度飛ぶ！</button></div>';$('again').onclick=reset}}
+function start(){state='playing';$('cover').style.display='none';$('message').textContent='🪽 さあ、大空へ！';last=performance.now();requestAnimationFrame(loop)}
+function update(){$('stars').textContent=stars;$('fish').textContent=fish;$('distance').textContent=Math.floor(distance);$('hp').textContent='❤️'.repeat(Math.max(0,hp))+'♡'.repeat(3-hp)}
+function cloud(x,y,s){ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.arc(-15,4,16,0,7);ctx.arc(0,-7,21,0,7);ctx.arc(18,4,15,0,7);ctx.fill();ctx.restore()}
+function elephant(x,y){ctx.save();ctx.translate(x,y);ctx.fillStyle='#5c96ba';ctx.beginPath();ctx.ellipse(-14,0,14,21,-.15,0,7);ctx.ellipse(14,0,14,21,.15,0,7);ctx.fill();ctx.fillStyle='#8cc8df';ctx.beginPath();ctx.ellipse(0,0,19,19,0,0,7);ctx.fill();ctx.fillStyle='#b4dce8';ctx.beginPath();ctx.ellipse(1,9,10,8,0,0,7);ctx.fill();ctx.fillStyle='#8cc8df';ctx.beginPath();ctx.moveTo(13,4);ctx.quadraticCurveTo(30,3,23,22);ctx.quadraticCurveTo(13,28,16,12);ctx.fill();ctx.fillStyle='#213d4d';ctx.beginPath();ctx.arc(-7,-5,2.4,0,7);ctx.arc(7,-5,2.4,0,7);ctx.fill();ctx.strokeStyle='#315a70';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-7,24);ctx.lineTo(-8,28);ctx.moveTo(8,24);ctx.lineTo(9,28);ctx.stroke();ctx.restore()}
+function draw(){let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#64c5ed');g.addColorStop(.72,'#b6e9ed');g.addColorStop(1,'#e5f5dc');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff3a5';ctx.beginPath();ctx.arc(318,78,32,0,7);ctx.fill();clouds.forEach(c=>cloud(c.x,c.y,c.s));ctx.fillStyle='#b3dcae';ctx.beginPath();ctx.moveTo(0,540);for(let x=0;x<=W;x+=30)ctx.lineTo(x,520+Math.sin(x/45+world/80)*15);ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();items.forEach(o=>{ctx.font='27px sans-serif';ctx.textAlign='center';ctx.fillText(o.type,o.x,o.y+9)});hazards.forEach(o=>{ctx.font='34px sans-serif';ctx.textAlign='center';ctx.fillText(o.type,o.x,o.y+10)});if(inv<=0||Math.floor(frame/4)%2===0)elephant(92,y);ctx.textAlign='left';ctx.fillStyle='#ffffffaa';ctx.font='bold 12px sans-serif';ctx.fillText('DANBO AIRWAYS',12,22)}
+function damage(){if(inv>0)return;hp--;inv=75;vy=-3;update();$('message').textContent='💥 あっ！ぶつかっちゃった！';if(hp<=0)finish()}
+function finish(win=false){state='over';held=false;best=Math.max(best,score);try{localStorage.setItem('danboSkyBest',best)}catch(e){}cover(win?'win':'over')}
+function loop(now){if(state!=='playing')return;let dt=Math.min(2,(now-last)/16.67);last=now;frame+=dt;world+=dt*2.4;distance+=dt*.11;let speed=2.8+Math.min(distance/150,2);vy+=.22*dt;if(held)vy-=.44*dt;vy=Math.max(-5.4,Math.min(4.8,vy));y+=vy*dt;if(y<25){y=25;vy=0}if(y>H-35){damage();y=H-35}if(inv>0)inv-=dt;if(frame%Math.max(25,Math.floor(65-distance/10))<dt)items.push({x:425,y:rand(95,490),type:(Math.random()<.27?'⭐':Math.random()<.58?'🐟':'🪙')});if(frame%Math.max(65,Math.floor(145-distance/8))<dt)hazards.push({x:430,y:rand(85,490),type:Math.random()<.5?'🐦':'⚡'});clouds.forEach(c=>{c.x-=speed*.22*dt;if(c.x<-50){c.x=440;c.y=rand(30,520)}});items.forEach(o=>o.x-=speed*dt);hazards.forEach(o=>o.x-=(speed+.7)*dt);items=items.filter(o=>{if(Math.hypot(o.x-92,o.y-y)<27){if(o.type==='⭐'){stars++;score+=10;$('message').textContent='✨ 星をゲット！ +10'}else if(o.type==='🐟'){fish++;score+=5;$('message').textContent='🐟 鮭をゲット！ +5'}else{score+=3;$('message').textContent='🪙 コインをゲット！ +3'}update();return false}return o.x>-30});hazards.forEach(o=>{if(Math.hypot(o.x-92,o.y-y)<28){o.x=-50;damage()}});hazards=hazards.filter(o=>o.x>-40);if(distance>=500){finish(true);return}update();draw();if(state==='playing')requestAnimationFrame(loop)}
+function press(e){if(state==='playing'){e.preventDefault();held=true;vy-=1.5}}
+function release(){held=false}
+canvas.addEventListener('pointerdown',press);canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);canvas.addEventListener('pointerleave',release);
+$('pause').onclick=()=>{if(state==='playing'){state='paused';held=false;cover('pause')}};$('restart').onclick=reset;$('start').onclick=start;
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&state==='playing'){e.preventDefault();held=true}});document.addEventListener('keyup',e=>{if(e.code==='Space')held=false});
+reset();
+})();
+</script>
+</body>
+</html>
